@@ -19,8 +19,9 @@ class Alarm {
   TimeOfDay time;
   DateTime date;
   bool isActive;
+  String sound;
 
-  Alarm({required this.time, required this.date, this.isActive = true});
+  Alarm({required this.time, required this.date, this.isActive = true, required this.sound});
 }
 
 class _HomeScreenState extends State<HomeScreen> {
@@ -41,51 +42,95 @@ class _HomeScreenState extends State<HomeScreen> {
       );
 
       if (pickedDate != null) {
-        DateTime alarmDateTime = DateTime(
-          pickedDate.year,
-          pickedDate.month,
-          pickedDate.day,
-          pickedTime.hour,
-          pickedTime.minute,
+        // Example: Select ringtone (can be dropdown in UI)
+        String selectedSound = await _selectRingtone(); // function returns 'alarm1' or 'alarm2'
+
+        Alarm newAlarm = Alarm(
+          time: pickedTime,
+          date: pickedDate,
+          sound: selectedSound,
         );
 
         setState(() {
-          alarms.add(Alarm(time: pickedTime, date: pickedDate));
+          alarms.add(newAlarm);
         });
 
-        // Alarm schedule call
-        _scheduleAlarm(alarmDateTime);
+        _scheduleAlarm(newAlarm);
       }
     }
   }
 
-  Future<void> _scheduleAlarm(DateTime dateTime) async {
-    const AndroidNotificationDetails androidDetails =
-    AndroidNotificationDetails(
+// Example ringtone selection function (popup dialog)
+  Future<String> _selectRingtone() async {
+    String selected = 'alarm1';
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Select Ringtone'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                title: const Text('Ringtone 1'),
+                onTap: () {
+                  selected = 'alarm1';
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                title: const Text('Ringtone 2'),
+                onTap: () {
+                  selected = 'alarm2';
+                  Navigator.pop(context);
+                },
+              ),
+              ListTile(
+                title: const Text('Ringtone 3'),
+                onTap: () {
+                  selected = 'alarm3';
+                  Navigator.pop(context);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    return selected;
+  }
+
+
+  Future<void> _scheduleAlarm(Alarm alarm) async {
+    final int id = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+    final androidDetails = AndroidNotificationDetails(
       'alarm_channel',
       'Alarms',
       channelDescription: 'Alarm notifications',
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
-      // sound: RawResourceAndroidNotificationSound('alarm'), \
+      sound: RawResourceAndroidNotificationSound(alarm.sound),
+      enableVibration: true,
+      ticker: 'ticker',
     );
 
-    const NotificationDetails platformDetails =
-    NotificationDetails(android: androidDetails);
+    final platformDetails = NotificationDetails(android: androidDetails);
 
     await flutterLocalNotificationsPlugin.zonedSchedule(
-      0, // notification id
+      id,
       'Alarm',
       'Time to wake up!',
-      tz.TZDateTime.from(dateTime, tz.local),
+      tz.TZDateTime.from(
+        DateTime(alarm.date.year, alarm.date.month, alarm.date.day, alarm.time.hour, alarm.time.minute),
+        tz.local,
+      ),
       platformDetails,
       androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
       matchDateTimeComponents: DateTimeComponents.dateAndTime,
     );
   }
-
-
 
 
 
